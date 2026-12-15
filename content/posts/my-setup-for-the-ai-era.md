@@ -2,7 +2,7 @@
 author: ["xineohperif"]
 title: "My setup for the AI era (and why I'd recommend it)"
 date: "2026-10-11"
-description: "The apps I use for AI-assisted development, product design, focused work, and keeping my thoughts and knowledge."
+description: "The apps I use day to day, and why"
 summary: "Why I use T3 Code, Aside, Pipet, Doop, Zed, Still, and Apple Notes."
 tags: ["ai", "engineering", "top-of-mind"]
 section: posts
