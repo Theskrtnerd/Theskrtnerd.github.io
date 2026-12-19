@@ -13,7 +13,8 @@
     "test:atlas": "node --experimental-strip-types --test scripts/atlas-auth.test.mjs scripts/atlas-encryption.test.mjs",
     "test:atlas:visitors": "node --experimental-strip-types --test scripts/atlas-visitors.test.mjs",
     "test:atlas:visitor-routes": "node --test scripts/atlas-visitor-routes.test.mjs",
-    "test:atlas:routes": "node --test scripts/atlas-routes.test.mjs"
+    "test:atlas:routes": "node --test scripts/atlas-routes.test.mjs",
+    "practice:schema": "node scripts/practice-schema.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.0",
