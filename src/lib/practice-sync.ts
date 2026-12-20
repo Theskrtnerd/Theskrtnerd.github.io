@@ -143,8 +143,12 @@ async function deepml(userId: string) {
   const user = await read(`https://api.deep-ml.com/user/${encodeURIComponent(userId)}`, {
     headers: { "User-Agent": "PracticeTracker/1.0" },
   });
-  const total = user?.problemsSolved;
-  if (!Number.isInteger(total)) throw new SourceError("profile unavailable");
+  // problemsSolved can lag behind; per-category counts update right away.
+  const categories = Array.isArray(user?.categoryFlame) ? user.categoryFlame : [];
+  const byCategory = categories.reduce((n: number, c: { count?: unknown }) =>
+    n + (Number.isInteger(c?.count) ? Number(c.count) : 0), 0);
+  if (!Number.isInteger(user?.problemsSolved)) throw new SourceError("profile unavailable");
+  const total = Math.max(user.problemsSolved, byCategory);
   const sql = database();
   const today = localDay(new Date());
   const [row] = await sql`SELECT sync_state FROM practice_tracks WHERE slug = 'deep-ml'`;
