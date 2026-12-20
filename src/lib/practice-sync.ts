@@ -102,7 +102,66 @@ async function chess(username: string) {
   return { days: days.size };
 }
 
-async function sync(username: string | undefined, run: typeof leetcode) {
+const solved = (n: number, site: string) => `solved ${n} on ${site}`;
+
+function upsertDay(sql: ReturnType<typeof database>, track: string, day: string, n: number, site: string) {
+  // About 25 minutes per problem: these sites do not report time spent.
+  return sql`INSERT INTO practice_sessions (day, track, minutes, what, source)
+    VALUES (${day}, ${track}, ${25 * n}, ${solved(n, site)}, 'sync')
+    ON CONFLICT (day, track) WHERE source = 'sync'
+    DO UPDATE SET minutes = excluded.minutes, what = excluded.what`;
+}
+
+// TensorTonic exposes a public daily heatmap. Accept a list of {date, count}
+// style entries or a {date: count} map, since the format is undocumented.
+async function tensortonic(userId: string) {
+  const { data } = await read(`https://api.tensortonic.com/api/user/${encodeURIComponent(userId)}/heatmap`, {
+    headers: { "User-Agent": "PracticeTracker/1.0" },
+  });
+  const entries: [string, number][] = Array.isArray(data)
+    ? data.map((e: Record<string, unknown>) => [
+        String(e.date ?? e.day ?? ""), Number(e.count ?? e.value ?? e.solved ?? 0),
+      ])
+    : Object.entries(data ?? {}).map(([d, c]) => [d, Number(c)]);
+  const days = new Map<string, number>();
+  for (const [date, count] of entries) {
+    const day = /^\d{4}-\d{2}-\d{2}/.test(date) ? date.slice(0, 10) : "";
+    if (!day || !Number.isFinite(count)) throw new SourceError("unknown heatmap format");
+    if (count > 0) days.set(day, (days.get(day) ?? 0) + count);
+  }
+  const sql = database();
+  const [updated] = await sql.transaction([
+    lock(sql, "ai-ml"),
+    ...Array.from(days, ([day, n]) => upsertDay(sql, "ai-ml", day, n, "TensorTonic")),
+  ]);
+  if (!updated.length) throw new SourceError("track missing");
+  return { days: days.size };
+}
+
+// Deep-ML only exposes a total solved count. Remember the total at the start
+// of each local day and log today's increase.
+async function deepml(userId: string) {
+  const user = await read(`https://api.deep-ml.com/user/${encodeURIComponent(userId)}`, {
+    headers: { "User-Agent": "PracticeTracker/1.0" },
+  });
+  const total = user?.problemsSolved;
+  if (!Number.isInteger(total)) throw new SourceError("profile unavailable");
+  const sql = database();
+  const today = localDay(new Date());
+  const [row] = await sql`SELECT sync_state FROM practice_tracks WHERE slug = 'deep-ml'`;
+  if (!row) throw new SourceError("track missing");
+  const state = row.sync_state as { day: string; start: number; total: number } | null;
+  const start = !state ? total : state.day === today ? state.start : state.total;
+  const next = { day: today, start, total };
+  const n = total - start;
+  await sql.transaction([
+    sql`UPDATE practice_tracks SET sync_state = ${JSON.stringify(next)}::jsonb WHERE slug = 'deep-ml'`,
+    ...(n > 0 ? [upsertDay(sql, "deep-ml", today, n, "Deep-ML")] : []),
+  ]);
+  return { days: n > 0 ? 1 : 0 };
+}
+
+async function sync(username: string | undefined, run: (id: string) => Promise<{ days: number }>) {
   if (!username) return { skipped: true };
   try {
     return await run(username);
@@ -112,9 +171,11 @@ async function sync(username: string | undefined, run: typeof leetcode) {
 }
 
 export async function syncPractice() {
-  const [lc, games] = await Promise.all([
+  const [lc, games, tt, dm] = await Promise.all([
     sync(process.env.LEETCODE_USERNAME, leetcode),
     sync(process.env.CHESSCOM_USERNAME, chess),
+    sync(process.env.TENSORTONIC_USER_ID, tensortonic),
+    sync(process.env.DEEPML_USER_ID, deepml),
   ]);
-  return { leetcode: lc, chess: games };
+  return { leetcode: lc, chess: games, tensortonic: tt, deepml: dm };
 }

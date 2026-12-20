@@ -67,3 +67,10 @@ export async function practice(slug?: string) {
   };
   return { tracks, sessions, stats, today, monday, activity };
 }
+
+export async function daySessions(day: string) {
+  const sql = database();
+  return await sql`SELECT s.id, s.day::text, t.name track, s.minutes, s.what, s.source
+    FROM practice_sessions s JOIN practice_tracks t ON t.slug = s.track
+    WHERE s.day = ${day} ORDER BY t.position, s.created_at` as Session[];
+}

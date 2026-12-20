@@ -52,7 +52,7 @@ export default function Actions({ date, tracks, sync }: Props) {
         setFormError("");
         modal.current?.showModal();
       }}>log practice</button>
-      {sync && <button disabled={busy} onClick={() => submit()}>{busy ? "working…" : "sync leetcode + chess"}</button>}
+      {sync && <button disabled={busy} onClick={() => submit()}>{busy ? "working…" : "sync"}</button>}
     </div>
     <p role="status" className="caption mt-2 empty:hidden">{message}</p>
     <dialog ref={modal} aria-labelledby="log-title" onCancel={e => { if (busy) e.preventDefault(); }}>

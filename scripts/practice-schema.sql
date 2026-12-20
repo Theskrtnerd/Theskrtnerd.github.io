@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
 );
 
 ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS problems jsonb;
+ALTER TABLE practice_tracks ADD COLUMN IF NOT EXISTS sync_state jsonb;
 
 CREATE UNIQUE INDEX IF NOT EXISTS practice_daily_sync
   ON practice_sessions(day, track) WHERE source = 'sync';
@@ -31,6 +32,7 @@ FROM (VALUES
   ('leetcode', 'LeetCode', 1, '[NeetCode 150](https://neetcode.io/roadmap) on [LeetCode](https://leetcode.com/u/Theskrtnerd/)'),
   ('chess', 'Chess', 2, '[chess.com](https://www.chess.com/member/bachtran2005) games'),
   ('ai-ml', 'TensorTonic', 3, '[TensorTonic](https://www.tensortonic.com)'),
-  ('system-design', 'Hello Interview', 4, '[Hello Interview](https://www.youtube.com/@hello_interview) system design')
+  ('system-design', 'Hello Interview', 4, '[Hello Interview](https://www.youtube.com/@hello_interview) system design'),
+  ('deep-ml', 'Deep-ML', 5, '[Deep-ML](https://www.deep-ml.com/profile/6h0NZuxSTYduD3mBAPkvxd7NG7z2)')
 ) AS seed(slug, name, position, resource)
 ON CONFLICT (slug) DO NOTHING;

@@ -27,7 +27,10 @@
     gap: 4px;
     max-width: 356px;
   }
-  [data-level] { aspect-ratio: 1; border-radius: 2px; background: var(--surface); }
+  [data-level] { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--surface); }
+  .activity a:hover, [data-selected] { outline: 1px solid var(--foreground); outline-offset: 1px; }
+  .day { margin-top: 20px; max-width: 560px; }
+  .day .session { grid-template-columns: 120px 1fr 60px; padding-top: 8px; }
   [data-level="1"] { background: color-mix(in srgb, var(--foreground) 28%, var(--surface)); }
   [data-level="2"] { background: var(--muted); }
   [data-level="3"] { background: var(--foreground); }

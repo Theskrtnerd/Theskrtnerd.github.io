@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { shift } from "@/lib/practice";
+import { daySessions, shift } from "@/lib/practice";
 import { dateLabel, duration, load, Section } from "./shared";
 import Actions from "./actions";
 
@@ -9,8 +9,11 @@ function ResourceLabel({ resource, name }: { resource: string; name: string }) {
   return label === name ? null : <span className="text-muted lowercase mr-2">{label}</span>;
 }
 
-export default async function Today() {
+export default async function Today({ searchParams }: PageProps<"/practice">) {
   const { tracks, stats, today, monday, activity } = await load();
+  const picked = (await searchParams).day;
+  const selected = typeof picked === "string" && /^\d{4}-\d{2}-\d{2}$/.test(picked) && picked <= today ? picked : null;
+  const sessions = selected ? await daySessions(selected) : [];
   const started = Object.keys(activity)[0];
   const done = tracks.filter(t => t.today_minutes);
   const minutes = done.reduce((sum, t) => sum + t.today_minutes, 0);
@@ -30,13 +33,24 @@ export default async function Today() {
         {Array.from({ length: 140 }, (_, i) => {
           const day = shift(monday, i - 133);
           const n = activity[day] || 0;
-          return <span key={day} title={day + " · " + n + " min"} data-level={n >= 60 ? 3 : n >= 25 ? 2 : n ? 1 : 0}
-            className={day > today ? "invisible" : ""} />;
+          const level = n >= 60 ? 3 : n >= 25 ? 2 : n ? 1 : 0;
+          if (day > today) return <span key={day} data-level={0} className="invisible" />;
+          return <Link key={day} href={day === selected ? "/practice/" : `/practice/?day=${day}`} scroll={false}
+            title={dateLabel(day, true) + " · " + n + " min"} data-level={level} data-selected={day === selected || undefined} />;
         })}
       </div>
       <div className="legend caption">less {[0, 1, 2, 3].map(n => <span key={n} data-level={n} />)} more
         {started && <span className="ml-2">·　started {dateLabel(started)}</span>}
       </div>
+      {selected && <div className="day">
+        <p className="caption">{dateLabel(selected, true)} · {duration(activity[selected] || 0)}
+          <Link href="/practice/" scroll={false} className="ml-3 underline">close</Link></p>
+        {sessions.length ? sessions.map(s => <div key={s.id} className="session caption">
+          <span className="lowercase">{s.track}</span>
+          <span className="text-foreground">{s.what}</span>
+          <span className="text-right">{duration(s.minutes)}</span>
+        </div>) : <p className="caption mt-2">nothing logged</p>}
+      </div>}
     </Section>
     <Section label="today" detail={`${done.length} of ${tracks.length} done · ${minutes} min`}>
       {tracks.map(t => <Link className="track" key={t.slug} href={`/practice/${t.slug}/`}>
@@ -46,7 +60,7 @@ export default async function Today() {
         {t.retry.length > 0 && <span className="retry">retry</span>}
         <span className="caption text-right col-start-5">{t.today_minutes} min</span>
       </Link>)}
-      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!(process.env.CHESSCOM_USERNAME || process.env.LEETCODE_USERNAME)} />
+      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!(process.env.CHESSCOM_USERNAME || process.env.LEETCODE_USERNAME || process.env.TENSORTONIC_USER_ID || process.env.DEEPML_USER_ID)} />
     </Section>
     <Section label="this week" detail={(dateLabel(monday, true) + " to " + dateLabel(shift(monday, 6), true)).replaceAll(",", "")}>
       {ranked.map(t => <div key={t.slug} className="bar caption lowercase">
