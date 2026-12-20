@@ -29,7 +29,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS practice_daily_sync
 INSERT INTO practice_tracks (slug, name, position, resource, at, note, updated_by)
 SELECT slug, name, position, resource, 'not started', 'not assessed yet', 'sync'
 FROM (VALUES
-  ('leetcode', 'LeetCode', 1, '[NeetCode 150](https://neetcode.io/roadmap) on [LeetCode](https://leetcode.com/u/Theskrtnerd/)'),
+  ('leetcode', 'LeetCode', 1, 'Unsolved problems on [LeetCode](https://leetcode.com/u/Theskrtnerd/)'),
   ('chess', 'Chess', 2, '[Lichess](https://lichess.org/@/xineohperif) blitz'),
   ('ai-ml', 'TensorTonic', 3, '[TensorTonic](https://www.tensortonic.com)'),
   ('system-design', 'Hello Interview', 4, '[Hello Interview](https://www.youtube.com/@hello_interview) system design'),
