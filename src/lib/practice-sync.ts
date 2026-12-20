@@ -1,7 +1,7 @@
 import { database, localDay, shift } from "./practice";
 
 type Submission = { title: string; titleSlug: string; timestamp: string };
-type Game = { end_time: number; time_control: string };
+type LichessGame = { createdAt: number; lastMoveAt: number };
 
 class SourceError extends Error {}
 
@@ -62,39 +62,38 @@ async function leetcode(username: string) {
   return { days: days.size };
 }
 
+// Blitz games from Lichess, grouped by Adelaide day. Minutes are real game
+// durations (first to last move).
 async function chess(username: string) {
-  const base = `https://api.chess.com/pub/player/${encodeURIComponent(username)}`;
-  const get = (path: string) => read(base + path, {
-    headers: { "User-Agent": "PracticeTracker/1.0 (https://theskrtnerd.vercel.app)" },
+  const today = localDay();
+  // Fetch from a day earlier than we keep, so the oldest kept day is complete.
+  const first = shift(today, -2);
+  const since = new Date(shift(first, -1) + "T00:00:00Z").getTime();
+  const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}` +
+    `?perfType=blitz&moves=false&since=${since}`;
+  const response = await fetch(url, {
+    headers: { Accept: "application/x-ndjson", "User-Agent": "PracticeTracker/1.0 (https://theskrtnerd.vercel.app)" },
+    cache: "no-store", signal: AbortSignal.timeout(15000),
   });
-  const days = new Map<string, { games: number; seconds: number }>();
-  const now = new Date();
-  const today = localDay(now);
-  // Include yesterday at the month boundary, even when UTC is still a month behind.
-  const start = [today.slice(0, 8) + "01", shift(today, -1)].sort()[0];
-  for (const offset of [-1, 0]) {
-    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset));
-    const month = date.toISOString().slice(0, 7).replace("-", "/");
-    const { games }: { games: Game[] } = await get("/games/" + month);
-    for (const game of games) {
-      const clock = /^(\d+)(?:\+(\d+))?$/.exec(game.time_control);
-      if (!clock) continue;
-      const day = localDay(new Date(game.end_time * 1000));
-      if (day < start || day > today) continue;
-      const entry = days.get(day) ?? { games: 0, seconds: 0 };
-      entry.games++;
-      // Estimate one player's clock with 40 moves of increment.
-      entry.seconds += Number(clock[1]) + 40 * Number(clock[2] ?? 0);
-      days.set(day, entry);
-    }
+  if (!response.ok) throw new SourceError(`source returned HTTP ${response.status}`);
+  const days = new Map<string, { games: number; ms: number }>();
+  for (const line of (await response.text()).split("\n")) {
+    if (!line.trim()) continue;
+    const game: LichessGame = JSON.parse(line);
+    const day = localDay(new Date(game.createdAt));
+    if (day < first) continue;
+    const entry = days.get(day) ?? { games: 0, ms: 0 };
+    entry.games++;
+    entry.ms += Math.max(0, game.lastMoveAt - game.createdAt);
+    days.set(day, entry);
   }
   const sql = database();
   const [updated] = await sql.transaction([
     lock(sql, "chess"),
-    ...Array.from(days, ([day, { games, seconds }]) =>
+    ...Array.from(days, ([day, { games, ms }]) =>
       sql`INSERT INTO practice_sessions (day, track, minutes, what, source)
-        VALUES (${day}, 'chess', ${Math.max(1, Math.round(seconds / 60))},
-          ${games + (games === 1 ? " game" : " games") + " on chess.com"}, 'sync')
+        VALUES (${day}, 'chess', ${Math.max(1, Math.round(ms / 60000))},
+          ${games + (games === 1 ? " blitz game" : " blitz games") + " on lichess"}, 'sync')
         ON CONFLICT (day, track) WHERE source = 'sync'
         DO UPDATE SET minutes = excluded.minutes, what = excluded.what`),
   ]);
@@ -173,7 +172,7 @@ async function sync(username: string | undefined, run: (id: string) => Promise<{
 export async function syncPractice() {
   const [lc, games, tt, dm] = await Promise.all([
     sync(process.env.LEETCODE_USERNAME, leetcode),
-    sync(process.env.CHESSCOM_USERNAME, chess),
+    sync(process.env.LICHESS_USERNAME, chess),
     sync(process.env.TENSORTONIC_USER_ID, tensortonic),
     sync(process.env.DEEPML_USER_ID, deepml),
   ]);

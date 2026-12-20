@@ -60,7 +60,7 @@ export default async function Today({ searchParams }: PageProps<"/practice">) {
         {t.retry.length > 0 && <span className="retry">retry</span>}
         <span className="caption text-right col-start-5">{t.today_minutes} min</span>
       </Link>)}
-      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!(process.env.CHESSCOM_USERNAME || process.env.LEETCODE_USERNAME || process.env.TENSORTONIC_USER_ID || process.env.DEEPML_USER_ID)} />
+      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!(process.env.LICHESS_USERNAME || process.env.LEETCODE_USERNAME || process.env.TENSORTONIC_USER_ID || process.env.DEEPML_USER_ID)} />
     </Section>
     <Section label="this week" detail={(dateLabel(monday, true) + " to " + dateLabel(shift(monday, 6), true)).replaceAll(",", "")}>
       {ranked.map(t => <div key={t.slug} className="bar caption lowercase">

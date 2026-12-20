@@ -30,7 +30,7 @@ INSERT INTO practice_tracks (slug, name, position, resource, at, note, updated_b
 SELECT slug, name, position, resource, 'not started', 'not assessed yet', 'sync'
 FROM (VALUES
   ('leetcode', 'LeetCode', 1, '[NeetCode 150](https://neetcode.io/roadmap) on [LeetCode](https://leetcode.com/u/Theskrtnerd/)'),
-  ('chess', 'Chess', 2, '[chess.com](https://www.chess.com/member/bachtran2005) games'),
+  ('chess', 'Chess', 2, '[Lichess](https://lichess.org/@/xineohperif) blitz'),
   ('ai-ml', 'TensorTonic', 3, '[TensorTonic](https://www.tensortonic.com)'),
   ('system-design', 'Hello Interview', 4, '[Hello Interview](https://www.youtube.com/@hello_interview) system design'),
   ('deep-ml', 'Deep-ML', 5, '[Deep-ML](https://www.deep-ml.com/profile/6h0NZuxSTYduD3mBAPkvxd7NG7z2)')
