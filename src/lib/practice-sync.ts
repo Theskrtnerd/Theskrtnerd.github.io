@@ -1,7 +1,6 @@
 import { database, localDay, shift } from "./practice";
 
 type Submission = { title: string; titleSlug: string; timestamp: string };
-type Count = { difficulty: string; count: number };
 type Game = { end_time: number; time_control: string };
 
 class SourceError extends Error {}
@@ -14,9 +13,9 @@ async function read(url: string, options: RequestInit) {
   return response.json();
 }
 
-function progress(sql: ReturnType<typeof database>, slug: string, at: string) {
-  return sql`UPDATE practice_tracks SET at = ${at}, updated_by = 'sync', updated_at = now()
-    WHERE slug = ${slug} RETURNING slug`;
+// Lock the track row so concurrent syncs merge sessions one at a time.
+function lock(sql: ReturnType<typeof database>, slug: string) {
+  return sql`SELECT slug FROM practice_tracks WHERE slug = ${slug} FOR UPDATE`;
 }
 
 async function leetcode(username: string) {
@@ -25,20 +24,13 @@ async function leetcode(username: string) {
     headers: { "Content-Type": "application/json", Referer: "https://leetcode.com" },
     body: JSON.stringify({
       query: `query Practice($username: String!) {
-        matchedUser(username: $username) { submitStatsGlobal { acSubmissionNum { difficulty count } } }
+        matchedUser(username: $username) { username }
         recentAcSubmissionList(username: $username, limit: 20) { title titleSlug timestamp }
       }`,
       variables: { username },
     }),
   });
   if (errors?.length || !data?.matchedUser) throw new SourceError("profile unavailable");
-  const counts: Count[] = data.matchedUser.submitStatsGlobal.acSubmissionNum;
-  const [total, easy, medium, hard] = ["All", "Easy", "Medium", "Hard"].map(level => {
-    const item = counts.find(c => c.difficulty === level);
-    if (!item || !Number.isInteger(item.count)) throw new Error("Missing count");
-    return item.count;
-  });
-  const at = `${total} solved (${easy} easy, ${medium} medium, ${hard} hard)`;
   const days = new Map<string, Map<string, string>>();
   const submissions: Submission[] = data.recentAcSubmissionList;
   for (const { timestamp, title, titleSlug } of submissions) {
@@ -50,9 +42,9 @@ async function leetcode(username: string) {
   }
 
   const sql = database();
-  // Lock the track first. Merge by slug because the oldest day in the last 20 can be partial.
+  // Merge by slug because the oldest day in the last 20 can be partial.
   const [updated] = await sql.transaction([
-    progress(sql, "leetcode", at),
+    lock(sql, "leetcode"),
     ...Array.from(days, ([day, problems]) => sql`
       WITH merged AS (
         SELECT coalesce((SELECT problems FROM practice_sessions
@@ -67,7 +59,7 @@ async function leetcode(username: string) {
       DO UPDATE SET minutes = excluded.minutes, what = excluded.what, problems = excluded.problems`),
   ]);
   if (!updated.length) throw new SourceError("track missing");
-  return { days: days.size, at };
+  return { days: days.size };
 }
 
 async function chess(username: string) {
@@ -75,12 +67,6 @@ async function chess(username: string) {
   const get = (path: string) => read(base + path, {
     headers: { "User-Agent": "PracticeTracker/1.0 (https://theskrtnerd.vercel.app)" },
   });
-  const stats = await get("/stats");
-  const ratings = ["rapid", "blitz", "bullet", "daily"].flatMap(mode => {
-    const rating = stats[`chess_${mode}`]?.last?.rating;
-    return Number.isInteger(rating) ? [`${mode} ${rating}`] : [];
-  });
-  const at = ratings.join(", ") || "unrated";
   const days = new Map<string, { games: number; seconds: number }>();
   const now = new Date();
   const today = localDay(now);
@@ -104,7 +90,7 @@ async function chess(username: string) {
   }
   const sql = database();
   const [updated] = await sql.transaction([
-    progress(sql, "chess", at),
+    lock(sql, "chess"),
     ...Array.from(days, ([day, { games, seconds }]) =>
       sql`INSERT INTO practice_sessions (day, track, minutes, what, source)
         VALUES (${day}, 'chess', ${Math.max(1, Math.round(seconds / 60))},
@@ -113,7 +99,7 @@ async function chess(username: string) {
         DO UPDATE SET minutes = excluded.minutes, what = excluded.what`),
   ]);
   if (!updated.length) throw new SourceError("track missing");
-  return { days: days.size, at };
+  return { days: days.size };
 }
 
 async function sync(username: string | undefined, run: typeof leetcode) {
