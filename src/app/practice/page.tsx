@@ -3,6 +3,12 @@ import { shift } from "@/lib/practice";
 import { dateLabel, duration, load, Section } from "./shared";
 import Actions from "./actions";
 
+function ResourceLabel({ resource, name }: { resource: string; name: string }) {
+  const first = resource.split(";")[0];
+  const label = first.match(/\[([^\]]+)\]/)?.[1] ?? first;
+  return label === name ? null : <span className="text-muted lowercase mr-2">{label}</span>;
+}
+
 export default async function Today() {
   const { tracks, stats, today, monday, activity } = await load();
   const started = Object.keys(activity)[0];
@@ -36,13 +42,11 @@ export default async function Today() {
       {tracks.map(t => <Link className="track" key={t.slug} href={`/practice/${t.slug}/`}>
         <span className="marker" data-done={!!t.today_minutes} />
         <span className="caption lowercase">{t.name}</span>
-        <span className="progress"><span className="text-muted lowercase mr-2">
-          {t.resource.split(";")[0].match(/\[([^\]]+)\]/)?.[1] ?? t.resource.split(";")[0]}
-        </span>{t.at}</span>
+        <span className="progress"><ResourceLabel resource={t.resource} name={t.name} />{t.at}</span>
         {t.retry.length > 0 && <span className="retry">retry</span>}
         <span className="caption text-right col-start-5">{t.today_minutes} min</span>
       </Link>)}
-      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!process.env.CHESSCOM_USERNAME} />
+      <Actions date={date} tracks={tracks.map(({ slug, name }) => ({ slug, name }))} sync={!!(process.env.CHESSCOM_USERNAME || process.env.LEETCODE_USERNAME)} />
     </Section>
     <Section label="this week" detail={(dateLabel(monday, true) + " to " + dateLabel(shift(monday, 6), true)).replaceAll(",", "")}>
       {ranked.map(t => <div key={t.slug} className="bar caption lowercase">

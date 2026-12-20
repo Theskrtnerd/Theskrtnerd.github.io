@@ -20,21 +20,17 @@ CREATE TABLE IF NOT EXISTS practice_sessions (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE practice_sessions ADD COLUMN IF NOT EXISTS problems jsonb;
+
 CREATE UNIQUE INDEX IF NOT EXISTS practice_daily_sync
   ON practice_sessions(day, track) WHERE source = 'sync';
 
 INSERT INTO practice_tracks (slug, name, position, resource, at, note, updated_by)
 SELECT slug, name, position, resource, 'not started', 'not assessed yet', 'sync'
 FROM (VALUES
-  ('probability', 'Probability', 1, '[Stat 110](https://projects.iq.harvard.edu/stat110) lectures and strategic practice; [Brainstellar](https://brainstellar.com)'),
-  ('maths', 'Maths', 2, '[Mathematics for Machine Learning](https://mml-book.github.io/); [3Blue1Brown](https://www.youtube.com/@3blue1brown) for intuition'),
-  ('quant', 'Quant', 3, '[QuantGuide](https://www.quantguide.io); [Zetamac](https://arithmetic.zetamac.com) for mental maths'),
-  ('market-making', 'Market making', 4, 'not chosen yet'),
-  ('leetcode', 'LeetCode', 5, '[NeetCode 150](https://neetcode.io/roadmap)'),
-  ('ai-ml', 'AI/ML', 6, '[Karpathy: Zero to Hero](https://karpathy.ai/zero-to-hero.html); [TensorTonic](https://www.tensortonic.com) for problems'),
-  ('system-design', 'System design', 7, '[Hello Interview](https://www.youtube.com/@hello_interview)'),
-  ('chess', 'Chess', 8, 'chess.com games; [Lichess](https://lichess.org) puzzles'),
-  ('poker', 'Poker', 9, '[GTO Wizard](https://gtowizard.com) free tier'),
-  ('logic', 'Logic', 10, '[Simon Tatham''s puzzles](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/); [Jane Street puzzles](https://www.janestreet.com/puzzles/)')
+  ('leetcode', 'LeetCode', 1, '[NeetCode 150](https://neetcode.io/roadmap) on [LeetCode](https://leetcode.com/u/Theskrtnerd/)'),
+  ('chess', 'Chess', 2, '[chess.com](https://www.chess.com/member/bachtran2005) games'),
+  ('ai-ml', 'TensorTonic', 3, '[TensorTonic](https://www.tensortonic.com)'),
+  ('system-design', 'Hello Interview', 4, '[Hello Interview](https://www.youtube.com/@hello_interview) system design')
 ) AS seed(slug, name, position, resource)
 ON CONFLICT (slug) DO NOTHING;

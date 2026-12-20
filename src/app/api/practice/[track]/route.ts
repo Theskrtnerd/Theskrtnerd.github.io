@@ -38,3 +38,20 @@ export function PATCH(request: NextRequest, { params }: Context) {
     return track && { track };
   });
 }
+
+export function DELETE(request: NextRequest, { params }: Context) {
+  return api(request, async () => {
+    const { track } = await params;
+    const force = request.nextUrl.searchParams.get("force") === "true";
+    const sql = database();
+    const [existing, , removed] = await sql.transaction([
+      sql`SELECT slug FROM practice_tracks WHERE slug = ${track} FOR UPDATE`,
+      sql`DELETE FROM practice_sessions WHERE track = ${track} AND ${force}`,
+      sql`DELETE FROM practice_tracks WHERE slug = ${track}
+        AND NOT EXISTS (SELECT 1 FROM practice_sessions WHERE track = ${track})
+        RETURNING slug`,
+    ]);
+    if (existing.length && !removed.length) throw new PracticeError("Track has sessions", 409);
+    return removed[0];
+  });
+}

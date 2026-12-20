@@ -34,7 +34,9 @@ export default function Actions({ date, tracks, sync }: Props) {
       modal.current?.close();
       form?.reset();
       setMinutes("25");
-      setMessage(form ? "session saved" : `synced ${result.days} days this month`);
+      setMessage(form ? "session saved" : Object.entries<{ days?: number; error?: string; skipped?: boolean }>(result)
+        .map(([name, r]) => `${name}: ${r.error ?? (r.skipped ? "not configured" : `${r.days} days synced`)}`)
+        .join(" · "));
       router.refresh();
     } catch {
       report("connection lost. check recent sessions before trying again.");
@@ -50,7 +52,7 @@ export default function Actions({ date, tracks, sync }: Props) {
         setFormError("");
         modal.current?.showModal();
       }}>log practice</button>
-      {sync && <button disabled={busy} onClick={() => submit()}>{busy ? "working…" : "sync chess"}</button>}
+      {sync && <button disabled={busy} onClick={() => submit()}>{busy ? "working…" : "sync leetcode + chess"}</button>}
     </div>
     <p role="status" className="caption mt-2 empty:hidden">{message}</p>
     <dialog ref={modal} aria-labelledby="log-title" onCancel={e => { if (busy) e.preventDefault(); }}>

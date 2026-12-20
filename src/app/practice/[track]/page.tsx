@@ -36,7 +36,7 @@ export default async function Detail({ params }: PageProps<"/practice/[track]">)
       {!sessions.length && <p className="caption">no sessions yet</p>}
       {sessions.map(s => <div className="entry session" key={s.id}>
         <time className="caption" dateTime={s.day}>{dateLabel(s.day)}</time>
-        <span>{s.what}</span><span className="caption">{s.minutes} min</span>
+        <span>{s.what}</span><span className="caption">{s.minutes} min{s.source === "sync" && " est."}</span>
         <span className="caption text-right">{s.source}</span>
       </div>)}
     </Section>
